@@ -1,7 +1,7 @@
 // The browser control layer in the worker: one controller for the product's agent sessions and the developer's test
 // panel. A prompt from the layer goes to whoever holds its tab: the conversation that owns the tab (the PromptBroker),
 // or else the test panel.
-import { createChromeController } from '@src/browser-control';
+import { createChromeController, LayerError } from '@src/browser-control';
 import type {
   AskAnswer,
   AskRequest,
@@ -34,8 +34,15 @@ function pick(tabId: number): UserPrompt {
   if (route) return route.prompt;
   if (fallback) return fallback;
   return {
-    confirm: async () => 'decline',
-    ask: async () => ({ outcome: 'cancel' }),
+    confirm: async () => {
+      throw new LayerError(
+        'NEEDS_USER',
+        'This action needs user confirmation, but no approval prompt is connected.',
+      );
+    },
+    ask: async () => {
+      throw new LayerError('NEEDS_USER', 'This step needs user input, but no input prompt is connected.');
+    },
   };
 }
 

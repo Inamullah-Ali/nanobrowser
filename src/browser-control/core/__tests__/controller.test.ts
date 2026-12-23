@@ -21,6 +21,27 @@ const tabs = {
   onNavigationTarget: () => () => undefined,
 } as unknown as TabHost;
 
+describe('human input authorization', () => {
+  it('limits the privileged option to setting text fields without submitting', async () => {
+    const controller = await Controller.create({
+      attacher: { attach: vi.fn(async () => fakeAttachment(1)) },
+      tabs,
+      epochStore: { read: async () => null, write: async () => undefined },
+    });
+    const session = controller.createSession({ handover: true });
+
+    const click = await session.call('click', { target: { ref: 'e1' } }, { humanInput: true });
+    const submit = await session.call(
+      'set',
+      { target: { ref: 'e1' }, value: 'user value', submit: true },
+      { humanInput: true },
+    );
+
+    expect(click.error).toMatchObject({ code: 'INVALID_ARGUMENT' });
+    expect(submit.error).toMatchObject({ code: 'INVALID_ARGUMENT' });
+  });
+});
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>(r => (resolve = r));

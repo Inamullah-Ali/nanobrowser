@@ -41,9 +41,9 @@ export const MIN_FILTERED_SECRET = 6;
 const MAX_SECRETS = 500;
 
 /** Remembers a masked value of a tab for the result filter; the oldest are dropped past a limit. */
-export function rememberSecret(secrets: Set<string>, value: string): void {
+export function rememberSecret(secrets: Set<string>, value: string, includeShort = false): void {
   const text = value.replace(/\s+/g, ' ').trim();
-  if (text.length < MIN_FILTERED_SECRET) return;
+  if (!text || (!includeShort && text.length < MIN_FILTERED_SECRET)) return;
   secrets.delete(text);
   secrets.add(text);
   while (secrets.size > MAX_SECRETS) secrets.delete(secrets.values().next().value!);

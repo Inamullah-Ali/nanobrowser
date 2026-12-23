@@ -179,6 +179,13 @@ describe('enrichments', () => {
     ).toBe('grant');
   });
 
+  it('treats account-entry controls as navigation, but still gates real form submissions', () => {
+    expect(activate('Sign Up')).toBeNull();
+    expect(activate('Create Account')).toBeNull();
+    expect(activate('Register now')).toBeNull();
+    expect(activate('Create Account', { submitter: true, form: form() })).toBe('submit');
+  });
+
   it("a cookie banner's refusal is not a write", () => {
     expect(activate('Reject all')).toBeNull();
     expect(activate('Reject All')).toBeNull();

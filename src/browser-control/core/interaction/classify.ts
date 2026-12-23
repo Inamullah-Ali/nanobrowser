@@ -77,6 +77,7 @@ export const SUBMIT_WORDS = vocabulary(
   ],
   ['提交', '发送', '发布', '确认', '保存', '更新', '创建', '批准', '拒绝', '驳回'],
 );
+const ACCOUNT_ENTRY_WORDS = /^(?:sign\s*up|register|create(?:\s+(?:an?|your))?\s+account)(?:\s+now)?$/i;
 /** A cookie banner's refusal ("Reject all", "Reject cookies"), which is not a write although "reject" is. */
 export const COOKIE_REJECT = /cookie|^reject\s+all$|^(?:拒绝所有|全部拒绝|拒绝全部)$/i;
 /** Granting access: protected, like a payment. */
@@ -182,7 +183,12 @@ export function classify(input: ClassifyInput): Classification {
       reason: `it submits its form (${facts.form.method.toUpperCase()} ${quote(facts.form.action)})`,
     };
   }
-  if (SUBMIT_WORDS.test(name) && !facts.form?.search && !COOKIE_REJECT.test(name))
+  if (
+    SUBMIT_WORDS.test(name) &&
+    !ACCOUNT_ENTRY_WORDS.test(name) &&
+    !facts.form?.search &&
+    !COOKIE_REJECT.test(name)
+  )
     return { category: 'submit', reason: `the name ${quote(name)} is submission vocabulary` };
   return { category: null, reason: 'not submit, pay or delete' };
 }

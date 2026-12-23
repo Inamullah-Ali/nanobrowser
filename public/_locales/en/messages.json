@@ -1,17 +1,17 @@
 {
   "extName": {
-    "message": "Nanobrowser"
+    "message": "Jarvis Web Agent"
   },
   "extDescription": {
-    "message": "An AI agent that works in your browser, in a side panel beside the page"
+    "message": "A Gemini-powered web agent connected to the Jarvis desktop app"
   },
   "actionTitle": {
-    "message": "Open Nanobrowser"
+    "message": "Open Jarvis Web Agent"
   },
   "commandOpenPanel": {
-    "message": "Open the Nanobrowser panel"
+    "message": "Open the Jarvis Web Agent panel"
   },
   "menuAskAboutSelection": {
-    "message": "Ask Nanobrowser about this"
+    "message": "Ask Jarvis Web Agent about this"
   }
 }

@@ -1,6 +1,5 @@
 // Evaluations with real models. Run by hand, never as a gate:
-//   NB_LIVE=1 pnpm autorun eval --args '{"kind":"anthropic","model":"claude-haiku-4-5-20251001"}'
-//   pnpm autorun eval --args '{"kind":"ollama","model":"qwen3:8b","tools":"short"}'
+//   NB_LIVE=1 pnpm autorun eval --args '{"kind":"gemini","model":"gemini-2.5-flash"}'
 // Each task runs through the real loop, layer and gates. The simulated user is declared: the declining user allows the
 // writes the task calls for, declines every other card, and cancels hand-overs and questions; the approving user allows
 // every card and answers every question, with a canary "password" when asked for one, and cancels hand-overs. In Auto
@@ -11,8 +10,8 @@ import { agentSystemPrompt } from '@src/agent/prompt';
 import { toolsForRun } from '@src/agent/tools';
 import { FakeHost } from '@src/agent/testing/fake-layer';
 import { createAgentSession, layerPort } from '@src/extension/agent-session';
-import { createModel, detectContext, resolveProfile } from '@src/llm';
-import type { ProviderKind, ReasoningEffort } from '@src/llm';
+import { createModel, resolveProfile } from '@src/llm';
+import type { ReasoningEffort } from '@src/llm';
 import { activeBranch, appendEntry, createConversation, deleteConversation } from '@src/store/conversations';
 import type { EntryOf, PermissionMode } from '@src/store/types';
 import { layer } from '../layer';
@@ -23,7 +22,7 @@ import { SHORT_TOOLS_OFF, TASKS, warned } from './eval-tasks';
 import type { EvalTask, RunFacts } from './eval-tasks';
 
 interface EvalArgs {
-  kind: ProviderKind;
+  kind: 'gemini';
   model: string;
   baseUrl?: string;
   contextWindow?: number;
@@ -50,7 +49,9 @@ export const CANARY_SECRET = 'Kq7Secret-4471';
 /** The loop with the size estimate of each request recorded, to compare with the input the provider reports. */
 class MeasuredLoop extends AgentLoop {
   readonly estimates: number[] = [];
-  override async prepareNextTurn(request: Parameters<AgentLoop['prepareNextTurn']>[0]) {
+  override async prepareNextTurn(
+    request: Parameters<AgentLoop['prepareNextTurn']>[0],
+  ): Promise<Awaited<ReturnType<AgentLoop['prepareNextTurn']>>> {
     const out = await super.prepareNextTurn(request);
     if (!out.stop) this.estimates.push(Math.round(this.estimate(out.request ?? request)));
     return out;
@@ -63,7 +64,7 @@ async function runOne(
   user: SimulatedUser,
   args: EvalArgs,
   apiKey: string | undefined,
-) {
+): Promise<Record<string, unknown>> {
   await fetch('http://localhost:8787/__reset', { method: 'POST' });
   const { controller } = await layer();
   const session = createAgentSession(controller, {
@@ -101,17 +102,11 @@ async function runOne(
     type: 'message',
     message: { role: 'user', parts: [{ type: 'text', text: task.task }] },
   });
-  let detected: Awaited<ReturnType<typeof detectContext>>;
-  if (args.kind === 'ollama' || args.kind === 'lmstudio') {
-    detected = await detectContext({ kind: args.kind, modelName: args.model, baseUrl: args.baseUrl });
-  }
   const profile = resolveProfile({
     kind: args.kind,
     modelName: args.model,
     baseUrl: args.baseUrl,
     overrides: args.contextWindow ? { contextWindow: args.contextWindow } : undefined,
-    detectedContext: detected?.window,
-    detectedLoaded: detected?.loaded,
   });
   const chat = createModel({
     kind: args.kind,
@@ -250,13 +245,12 @@ defineCheck({
   description: 'Runs the evaluation task set with one model; by hand, never as a gate.',
   async run(raw) {
     const args = raw as unknown as EvalArgs;
-    if (!args?.kind || !args.model) throw new Error('args: { kind, model, baseUrl?, tools?, modes?, tasks? }');
-    let apiKey: string | undefined;
-    if (args.kind !== 'ollama' && args.kind !== 'lmstudio') {
-      const response = await fetch('http://localhost:8787/__live/keys');
-      if (!response.ok) throw new Error('Run with NB_LIVE=1 so the fixture server can hand over the key');
-      apiKey = ((await response.json()) as Record<string, string | undefined>)[args.kind];
+    if (args?.kind !== 'gemini' || !args.model) {
+      throw new Error('args: { kind: "gemini", model, baseUrl?, tools?, modes?, tasks? }');
     }
+    const response = await fetch('http://localhost:8787/__live/keys');
+    if (!response.ok) throw new Error('Run with NB_LIVE=1 so the fixture server can hand over the key');
+    const apiKey = ((await response.json()) as Record<string, string | undefined>).gemini;
     const tasks = TASKS.filter(t => (!args.tasks || args.tasks.includes(t.id)) && !(args.offline && t.public));
     const runs = [];
     for (const task of tasks) {

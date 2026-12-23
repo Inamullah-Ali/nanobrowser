@@ -23,7 +23,7 @@ import { defuseQuotes, dialogDetail, errorLine, newNonce, pendingLines, quote, r
 import type { ContentSource, DefuseOptions } from './text';
 import { siteOf } from './site';
 import { TOOL_HANDLERS } from './tools';
-import { maskSecrets, redactArgs } from './redact';
+import { maskSecrets, redactArgs, rememberSecret } from './redact';
 import { MASK } from './perception/masking';
 
 export interface ControllerHost {
@@ -157,6 +157,8 @@ export interface ToolContext {
   attach(): Promise<TabAttachment>;
   /** Cancels the call: checked between pipeline stages. */
   signal?: AbortSignal;
+  /** Explicitly user-submitted form values; never set by the agent protocol. */
+  humanInput?: boolean;
 }
 
 /** Throws CANCELLED when the call was cancelled; call between stages, never after dispatch. */
@@ -166,6 +168,8 @@ export function checkCancelled(ctx: ToolContext): void {
 
 export interface CallOptions {
   signal?: AbortSignal;
+  /** Allows a Jarvis chat card's user-provided value into a secret field, for a `set` call only. */
+  humanInput?: boolean;
 }
 
 export type ToolHandler = (ctx: ToolContext, args: Record<string, unknown>) => Promise<ToolOutcome>;
@@ -704,8 +708,17 @@ export class Session {
         throw new LayerError('INVALID_ARGUMENT', `Invalid arguments for ${tool}: ${issues}`);
       }
       args = parsed.data as Record<string, unknown>;
+      if (options.humanInput && (tool !== 'set' || args.submit === true || typeof args.value !== 'string')) {
+        throw new LayerError(
+          'INVALID_ARGUMENT',
+          'User-provided field input may only set a text field without submitting it.',
+        );
+      }
       tabId = this.#resolveTab(tool, args);
       if (tabId !== null) await this.checkTabSite(tabId);
+      if (options.humanInput && tabId !== null && typeof args.value === 'string') {
+        rememberSecret(this.controller.tabState(tabId).secrets, args.value, true);
+      }
       // A JavaScript dialog blocks the renderer: nothing but handle_dialog can work on the tab meanwhile.
       // While the user is asked to confirm or to do something, the tab belongs to the user.
       if (tabId !== null) {
@@ -730,6 +743,7 @@ export class Session {
         tab: () => this.controller.tabState(tabId!),
         attach: () => this.controller.attach(tabId!),
         signal: options.signal,
+        humanInput: options.humanInput,
       };
       const run = () => {
         checkCancelled(ctx);

@@ -384,7 +384,7 @@
   "welcome.help": "Help improve Nanobrowser",
   "welcome.helpHint": "Send us anonymous usage data, such as how many tasks worked and which features you used. Never your conversations.",
   "welcome.finish": "Open the panel",
-  "welcome.title": "Welcome to Nanobrowser",
+  "welcome.title": "Jarvis Web Agent",
   "welcome.steps": "Setup steps",
   "welcome.step.welcome": "Welcome",
   "welcome.step.model": "Choose a model",

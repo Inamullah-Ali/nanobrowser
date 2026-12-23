@@ -176,7 +176,7 @@ export async function confirmGate(ctx: ToolContext, input: GateInput): Promise<G
     basis = result.basis;
   }
   // Protected steps are the user's, decided before any policy is asked.
-  if (session.handover && input.textInput && input.objectId) {
+  if (session.handover && !ctx.humanInput && input.textInput && input.objectId) {
     const state = await ctx.tab().probe!.call<ProbeState>(input.frame, input.objectId, 'state');
     if (isSecretField(state, input.name)) {
       const url = (await ctx.controller.host.tabs.get(ctx.tab().tabId))?.url ?? '';

@@ -1,17 +1,17 @@
 {
   "extName": {
-    "message": "Nanobrowser"
+    "message": "Jarvis Web Agent"
   },
   "extDescription": {
-    "message": "在你的瀏覽器中工作的 AI 代理程式，位於頁面旁的側邊面板中"
+    "message": "連接 Jarvis 桌面應用程式的 Gemini 網頁代理程式"
   },
   "actionTitle": {
-    "message": "開啟 Nanobrowser"
+    "message": "開啟 Jarvis Web Agent"
   },
   "commandOpenPanel": {
-    "message": "開啟 Nanobrowser 側邊面板"
+    "message": "開啟 Jarvis Web Agent 側邊面板"
   },
   "menuAskAboutSelection": {
-    "message": "向 Nanobrowser 詢問這段內容"
+    "message": "向 Jarvis Web Agent 詢問這段內容"
   }
 }

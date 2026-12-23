@@ -1,17 +1,17 @@
 {
   "extName": {
-    "message": "Nanobrowser"
+    "message": "Jarvis Web Agent"
   },
   "extDescription": {
-    "message": "在你的浏览器中工作的 AI 智能体，位于页面旁的侧边栏中"
+    "message": "连接 Jarvis 桌面应用的 Gemini 网页智能体"
   },
   "actionTitle": {
-    "message": "打开 Nanobrowser"
+    "message": "打开 Jarvis Web Agent"
   },
   "commandOpenPanel": {
-    "message": "打开 Nanobrowser 侧边栏"
+    "message": "打开 Jarvis Web Agent 侧边栏"
   },
   "menuAskAboutSelection": {
-    "message": "向 Nanobrowser 询问这段内容"
+    "message": "向 Jarvis Web Agent 询问这段内容"
   }
 }

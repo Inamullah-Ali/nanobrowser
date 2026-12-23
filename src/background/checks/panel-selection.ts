@@ -1,7 +1,7 @@
 // Selection and export. The context menu's click is what headless Chrome cannot do, so the check calls the worker as
 // the menu does: the quote chip appears, the request holds the selection inside the boundary and the canary only there
 // or quoted; the export holds the message and the quote.
-import { runManager } from '@src/extension/index';
+import { runManager } from '@src/extension/check-runtime';
 import { conversationMarkdown, exportName } from '@src/agent/export';
 import { activeBranch, getConversation } from '@src/store/conversations';
 import { FIXTURE_ORIGIN } from '../fixtures-config';

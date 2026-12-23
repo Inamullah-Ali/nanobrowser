@@ -15,7 +15,7 @@ import { siteOf } from '../site';
 /** Settle: poll 100 ms; cap 1.5 s; 500 ms with no evidence and no request. */
 const POLL_MS = 100;
 const CAP_MS = 1_500;
-const NAVIGATION_READY_MS = 5_000;
+const NAVIGATION_READY_MS = 3_000;
 /** How long the block is watched after settle when the only evidence is its own mutations. */
 const VOLATILITY_MS = 400;
 /** Weak signals: mutations alone do not say the action did something. */

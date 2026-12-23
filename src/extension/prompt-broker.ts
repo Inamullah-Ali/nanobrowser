@@ -1,7 +1,7 @@
 // The PromptBroker: the layer's prompts (write cards, ask_user) and the loop's hand-overs become cards in the
 // conversation's panels. A card has no time limit unless the layer gives one; it is withdrawn when its wait ends, and a
 // late answer has no effect.
-import { siteOf } from '@src/browser-control';
+import { LayerError, siteOf } from '@src/browser-control';
 import type { AskAnswer, AskRequest, ConfirmAnswer, ConfirmRequest, UserPrompt } from '@src/browser-control';
 import { newId } from '@src/store/conversations';
 import type { OpenPrompt, PanelEventBody } from '@src/ui/protocol';
@@ -107,7 +107,8 @@ export class PromptBroker {
     return {
       confirm: async (request: ConfirmRequest, signal: AbortSignal): Promise<ConfirmAnswer> => {
         const conversationId = this.hooks.conversationOf(request.tabId);
-        if (!conversationId) return 'decline';
+        if (!conversationId)
+          throw new LayerError('NEEDS_USER', 'This action needs user confirmation, but no conversation is connected.');
         const answer = await this.open<ConfirmAnswer>(
           conversationId,
           'write-card',
@@ -125,14 +126,18 @@ export class PromptBroker {
           signal,
           { tabId: request.tabId },
         );
-        if (answer === 'withdrawn') return 'decline';
-        if (answer === 'approve-remember' && request.canRemember && request.site)
+        if (answer === 'withdrawn') throw new LayerError('CANCELLED', 'The approval prompt was withdrawn.');
+        if (answer === 'approve-remember') {
+          if (!request.canRemember || !request.site) return 'decline';
           await this.hooks.remember(request.site);
-        return answer === 'approve' || answer === 'approve-remember' ? answer : 'decline';
+          return answer;
+        }
+        return answer === 'approve' ? answer : 'decline';
       },
       ask: async (request: AskRequest, signal: AbortSignal): Promise<AskAnswer> => {
         const conversationId = this.hooks.conversationOf(request.tabId);
-        if (!conversationId) return { outcome: 'cancel' };
+        if (!conversationId)
+          throw new LayerError('NEEDS_USER', 'This step needs user input, but no conversation is connected.');
         const site = siteOf(await this.hooks.tabUrl(request.tabId));
         const answer = await this.open<AskAnswer>(
           conversationId,
@@ -141,7 +146,8 @@ export class PromptBroker {
           signal,
           { tabId: request.tabId },
         );
-        return answer === 'withdrawn' ? { outcome: 'cancel' } : answer;
+        if (answer === 'withdrawn') throw new LayerError('CANCELLED', 'The input prompt was withdrawn.');
+        return answer;
       },
     };
   }

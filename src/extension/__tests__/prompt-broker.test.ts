@@ -53,12 +53,25 @@ describe('PromptBroker', () => {
     expect(await b.answer(open.prompt.id, 'decline')).toBe(false);
   });
 
-  it('withdraws a card when its wait ends, and declines', async () => {
+  it('refuses a remember answer when the site policy does not allow remembering', async () => {
+    const { b, events, remembered } = broker();
+    const pending = b.userPrompt().confirm({ ...request, canRemember: false }, new AbortController().signal);
+    const open = events.find(([, e]) => e.type === 'prompt_open')![1] as Extract<
+      PanelEventBody,
+      { type: 'prompt_open' }
+    >;
+
+    expect(await b.answer(open.prompt.id, 'approve-remember')).toBe(true);
+    expect(await pending).toBe('decline');
+    expect(remembered).toEqual([]);
+  });
+
+  it('withdraws a card when its wait ends without reporting a user denial', async () => {
     const { b, events } = broker();
     const abort = new AbortController();
     const pending = b.userPrompt().confirm(request, abort.signal);
     abort.abort();
-    expect(await pending).toBe('decline');
+    await expect(pending).rejects.toMatchObject({ code: 'CANCELLED' });
     expect(events.some(([, e]) => e.type === 'prompt_closed' && e.outcome === 'withdrawn')).toBe(true);
     expect(b.promptsOf('c1')).toEqual([]);
   });
@@ -96,8 +109,10 @@ describe('PromptBroker', () => {
     expect(await pending).toBe('given-back');
   });
 
-  it('declines a prompt for a tab no conversation owns', async () => {
+  it('reports a missing conversation as a user handoff, not a denial', async () => {
     const { b } = broker();
-    expect(await b.userPrompt().confirm({ ...request, tabId: 99 }, new AbortController().signal)).toBe('decline');
+    await expect(b.userPrompt().confirm({ ...request, tabId: 99 }, new AbortController().signal)).rejects.toMatchObject(
+      { code: 'NEEDS_USER' },
+    );
   });
 });

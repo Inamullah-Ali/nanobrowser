@@ -13,9 +13,9 @@ import { snapshot } from './observe';
 import { sessionTabs } from './tabs';
 import { quote } from '../text';
 
-/** DOMContentLoaded plus network idle, capped at 5 s. */
-const NAVIGATION_BUDGET_MS = 5_000;
-const NAVIGATION_TIMEOUT_MS = 30_000;
+/** DOM readiness budget for interactive Web Agent tasks. */
+const NAVIGATION_BUDGET_MS = 24 * 60 * 60 * 1000;
+const NAVIGATION_TIMEOUT_MS = 24 * 60 * 60 * 1000;
 
 function parseUrl(url: string): string {
   try {

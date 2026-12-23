@@ -42,7 +42,7 @@ import type {
   RunStatus,
 } from '@src/store/types';
 import { EMPTY_GUARDS, UNFINISHED, ZERO_USAGE, addUsage } from '@src/store/types';
-import type { AttachmentRef, PanelCommand, PanelEventBody } from '@src/ui/protocol';
+import type { AttachmentRef, PanelCommand, PanelEvent, PanelEventBody } from '@src/ui/protocol';
 import { createAgentSession, layerPort } from './agent-session';
 import { TabScope } from './bindings';
 import { PageBorder, injectBorder, listenForBorder } from './border';
@@ -303,6 +303,75 @@ export class RunManager {
 
   isRunning(conversationId: string): boolean {
     return this.#runs.has(conversationId);
+  }
+
+  async runNativeTask(url: string, goal: string): Promise<string> {
+    if (!isStartUrl(url)) throw new Error('The task URL must be an HTTP or HTTPS address.')
+    if (!goal.trim()) throw new Error('The task goal cannot be empty.')
+    const tab = await chrome.tabs.create({ url: 'about:blank', active: false })
+    if (tab.id === undefined) throw new Error('Chrome did not create a tab for the web task.')
+
+    let conversationId: string | null = null
+    let terminalStatus: RunStatus | null = null
+    let terminalReason: string | null = null
+    let resolveRun!: () => void
+    const runFinished = new Promise<void>(resolve => (resolveRun = resolve))
+    const connection: PanelConnection = {
+      tabId: tab.id,
+      conversationId: null,
+      sink: (event: PanelEvent) => {
+        if (event.type === 'bound' && event.conversationId) conversationId = event.conversationId
+        if (
+          event.type === 'run_status' &&
+          event.status !== 'running' &&
+          event.status !== 'idle'
+        ) {
+          terminalStatus = event.status
+          terminalReason = event.reason ?? null
+          resolveRun()
+        }
+      },
+    }
+
+    try {
+      const settings = (await settingsStorage.get()) ?? DEFAULT_SETTINGS
+      await this.handle(connection, {
+        type: 'send',
+        tabId: tab.id,
+        conversationId: null,
+        text: goal,
+        attachments: [],
+        context: [],
+        mode: 'auto',
+        model: settings.defaultModel,
+        reasoning: settings.reasoning,
+        startUrl: url,
+      })
+      if (!conversationId) throw new Error('The web task could not start a conversation.')
+      await runFinished
+      const entries = await activeBranch(conversationId)
+      const finalMessage = [...entries].reverse().find(
+        entry => entry.type === 'message' && entry.message.role === 'assistant',
+      )
+      const result =
+        finalMessage?.type === 'message'
+          ? finalMessage.message.parts
+              .filter(part => part.type === 'text')
+              .map(part => part.text)
+              .join('\n')
+              .trim()
+          : ''
+      if (terminalStatus !== 'done') {
+        throw new Error(
+          terminalReason ||
+            result ||
+            `The browser task ended with status ${terminalStatus ?? 'unknown'} without an explanation. The page may have opened, but the requested task could not be confirmed.`,
+        )
+      }
+      return result || terminalReason || 'The browser task completed without a text summary.'
+    } finally {
+      connection.unsubscribe?.()
+    }
   }
 
   emit(conversationId: string, body: PanelEventBody): void {
@@ -1336,12 +1405,13 @@ export class RunManager {
         record.outcome = end.outcome;
         record.debt = loop.debt;
         record.guards = loop.guards.state;
-        if (end.status === 'failed' && end.reason) await this.#notice(conversationId, end.reason, 'error');
+        const reason = end.reason ?? (end.status === 'failed' ? end.summary : undefined);
+        if (end.status === 'failed' && reason) await this.#notice(conversationId, reason, 'error');
         if (end.status === 'stopped') {
           await this.#notice(conversationId, STOPPED_BY_USER, 'info');
           await new RunWriter(conversationId, runId).appNote(STOPPED_NOTE);
         }
-        await this.#setStatus(record, end.status, end.reason);
+        await this.#setStatus(record, end.status, reason);
         if (end.status !== 'stopped' && !(await this.#inView(conversationId))) {
           await notifyFinished(conversationId, end.outcome === 'success', (await this.scope.tabsOf(conversationId))[0]);
         }

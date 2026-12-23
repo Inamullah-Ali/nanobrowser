@@ -3,30 +3,24 @@ import { downmix, encodeWav, Recorder, voiceLanguage, voiceSetup } from '../voic
 import type { ProviderConfig } from '@src/store/settings';
 
 const providers: ProviderConfig[] = [
-  { id: 'o', kind: 'openai', name: 'OpenAI', models: [] },
   { id: 'g', kind: 'gemini', name: 'Gemini', models: [] },
-  { id: 'a', kind: 'anthropic', name: 'Anthropic', models: [] },
 ];
-const keys = { o: 'sk-test', g: 'gm-test', a: 'ak-test' };
+const keys = { g: 'gm-test' };
 
 describe('voice input', () => {
-  it('uses the chosen voice model with its provider’s key', () => {
-    expect(voiceSetup({ voiceModel: { providerId: 'o', model: 'gpt-transcribe' } }, providers, keys)).toEqual({
-      kind: 'openai',
-      modelName: 'gpt-transcribe',
-      apiKey: 'sk-test',
+  it('uses the configured Gemini key for transcription', () => {
+    expect(voiceSetup({ voiceModel: { providerId: 'g', model: 'gemini-3.5-transcribe' } }, providers, keys)).toEqual({
+      kind: 'gemini',
+      modelName: 'gemini-3.5-transcribe',
+      apiKey: 'gm-test',
       baseUrl: undefined,
     });
-    expect(voiceSetup({ voiceModel: { providerId: 'g', model: 'gemini-3.5-transcribe' } }, providers, keys)?.kind).toBe(
-      'gemini',
-    );
   });
 
-  it('has no voice model when none is chosen, the provider or key is gone, or the kind has none', () => {
+  it('has no voice model when none is chosen, the provider or key is missing', () => {
     expect(voiceSetup({ voiceModel: null }, providers, keys)).toBeNull();
-    expect(voiceSetup({ voiceModel: { providerId: 'x', model: 'gpt-transcribe' } }, providers, keys)).toBeNull();
-    expect(voiceSetup({ voiceModel: { providerId: 'o', model: 'gpt-transcribe' } }, providers, { o: ' ' })).toBeNull();
-    expect(voiceSetup({ voiceModel: { providerId: 'a', model: 'gpt-transcribe' } }, providers, keys)).toBeNull();
+    expect(voiceSetup({ voiceModel: { providerId: 'x', model: 'gemini-3.5-transcribe' } }, providers, keys)).toBeNull();
+    expect(voiceSetup({ voiceModel: { providerId: 'g', model: 'gemini-3.5-transcribe' } }, providers, {})).toBeNull();
   });
 
   it('lets the model detect the language unless one is chosen', () => {
@@ -61,10 +55,10 @@ class FakeRecorder {
   constructor() {
     FakeRecorder.last = this;
   }
-  start() {
+  start(): void {
     this.state = 'recording';
   }
-  stop() {
+  stop(): void {
     this.state = 'inactive';
     this.ondataavailable?.({ data: new Blob(['a']) });
     this.onstop?.();
@@ -73,7 +67,7 @@ class FakeRecorder {
 
 describe('Recorder', () => {
   const track = { stop: vi.fn() };
-  const useFakes = () => {
+  const useFakes = (): void => {
     vi.stubGlobal('MediaRecorder', FakeRecorder);
     vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [track] }) } });
   };

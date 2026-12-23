@@ -1,6 +1,4 @@
-// The manifest's permission lists. The product must not require a permission that adds an install warning the old
-// Nanobrowser did not have, or Chrome turns it off on update until the user accepts; the autorun build requires them,
-// so its checks run without a click.
+// The manifest's permission lists. The product omits the extension-owned panel; autorun keeps it for browser checks.
 import { describe, expect, it } from 'vitest';
 import { OPTIONAL_PERMISSIONS, permissionLists } from '../manifest-permissions';
 
@@ -27,8 +25,17 @@ describe('manifest permission lists', () => {
     expect(autorun.optional_permissions).toEqual([]);
   });
 
+  it('only autorun builds request extension-owned UI permissions', () => {
+    expect(permissionLists('product').permissions).not.toContain('sidePanel');
+    expect(permissionLists('autorun').permissions).toContain('sidePanel');
+    expect(permissionLists('product').permissions).not.toContain('contextMenus');
+    expect(permissionLists('autorun').permissions).toContain('contextMenus');
+  });
+
   it('both builds require the same other permissions', () => {
-    const others = (list: string[]) => list.filter(p => !FOUR.includes(p)).sort();
+    const autorunOnly = ['sidePanel', 'contextMenus', 'unlimitedStorage'];
+    const others = (list: string[]) =>
+      list.filter(p => !FOUR.includes(p) && !autorunOnly.includes(p)).sort();
     expect(others(permissionLists('product').permissions)).toEqual(others(permissionLists('autorun').permissions));
   });
 });

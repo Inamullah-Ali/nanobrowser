@@ -20,6 +20,7 @@ export default defineConfig({
     '@src': 'src',
   },
   manifest: {
+    key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAsmOfaw/Xhhg3PfEcvcC9enIXfEsCJyqWh5KhwuXBvB1wC8ndQiJePntSyIIkoDlYe8Y8rSAxx24OZI0xr7MqWkDjYaJbb6iv9+u5LgGQmjTnIRPgccDW5x0Gy+15A9V1rb+zhdgAHFx7gxoBJPjt0QDp1YJGb5s7N3g/DTGPmfHrY4+16Okg5t3povqufEnkOm/0698r6n8Qch156628bH3uAUkgj6cJhGGP87duNB1cDC4W9kZT9YLLaJ09Qwu/9olg5J3OnH3yjsVWJgxEpYHXxZde6EywiBIP8erJYlELf1mb3yITOYsPNYCJdVqp25W50gr7ryVC5praJWXr8QIDAQAB',
     // The name, description and the strings Chrome shows itself follow Chrome's language (public/_locales).
     name: '__MSG_extName__',
     description: '__MSG_extDescription__',
@@ -27,12 +28,18 @@ export default defineConfig({
     minimum_chrome_version: '125',
     host_permissions: ['<all_urls>'],
     ...permissionLists(productPermissions ? 'product' : 'autorun'),
-    action: { default_icon: 'icon-32.png', default_title: '__MSG_actionTitle__' },
+    ...(autorun
+      ? {
+          action: { default_icon: 'icon-32.png', default_title: '__MSG_actionTitle__' },
+          commands: {
+            'open-panel': {
+              suggested_key: { default: 'Alt+Shift+N' },
+              description: '__MSG_commandOpenPanel__',
+            },
+          },
+        }
+      : {}),
     icons: { 128: 'icon-128.png' },
-    commands: {
-      'open-panel': { suggested_key: { default: 'Alt+Shift+N' }, description: '__MSG_commandOpenPanel__' },
-      'open-test-panel': { description: 'Open the browser control test panel (developers)' },
-    },
   },
   // `pnpm zip` packs dist/ into dist-zip/, outside the folder Chrome loads.
   zip: {
@@ -48,8 +55,24 @@ export default defineConfig({
     },
     'build:manifestGenerated': (_wxt, manifest) => {
       if (manifest.background) (manifest.background as { type?: string }).type = 'module';
-      // No panel by default: the worker enables it per tab with a path.
-      delete (manifest as { side_panel?: unknown }).side_panel;
+      if (!autorun) {
+        const productManifest = manifest as {
+          permissions?: string[];
+          side_panel?: unknown;
+          action?: unknown;
+          options_ui?: unknown;
+          options_page?: unknown;
+          commands?: unknown;
+        };
+        delete productManifest.side_panel;
+        delete productManifest.action;
+        delete productManifest.options_ui;
+        delete productManifest.options_page;
+        delete productManifest.commands;
+        if (productManifest.permissions) {
+          productManifest.permissions = productManifest.permissions.filter(permission => permission !== 'sidePanel');
+        }
+      }
     },
   },
   vite: env => ({

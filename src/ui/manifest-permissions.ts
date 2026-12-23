@@ -1,4 +1,4 @@
-// The extension's Chrome permissions, for the build config, the worker, the pages and the checks.
+// The permissions for Jarvis's passive browser controller and the autorun test panel.
 //
 // Four permissions are optional in the product: each adds an install warning the old Nanobrowser did not have, and
 // Chrome turns an extension off after an update that adds a warning until the user accepts it. Each feature that uses
@@ -15,19 +15,20 @@ export const OPTIONAL_PERMISSIONS = [
 
 export type OptionalPermission = (typeof OPTIONAL_PERMISSIONS)[number];
 
-/** Always required. None of them adds a warning the old version did not have. */
+/** The browser-control layer and Native Messaging bridge. */
 export const REQUIRED_PERMISSIONS = [
   'debugger',
   'tabs',
-  'sidePanel',
   'storage',
   'webNavigation',
-  'unlimitedStorage',
   'alarms',
   'offscreen',
-  'contextMenus',
   'scripting',
+  'nativeMessaging',
 ] as const satisfies readonly chrome.runtime.ManifestPermission[];
+
+/** Only the autorun test panel and selection checks need these extension-owned permissions. */
+const AUTORUN_ONLY_PERMISSIONS = ['sidePanel', 'contextMenus', 'unlimitedStorage'] as const;
 
 export interface PermissionLists {
   permissions: chrome.runtime.ManifestPermission[];
@@ -36,7 +37,9 @@ export interface PermissionLists {
 
 /** The manifest's two lists: the product asks for the four when the user allows them, the autorun build at install. */
 export function permissionLists(build: 'product' | 'autorun'): PermissionLists {
+  const permissions: chrome.runtime.ManifestPermission[] = [...REQUIRED_PERMISSIONS];
+  if (build === 'autorun') permissions.push(...AUTORUN_ONLY_PERMISSIONS);
   return build === 'product'
-    ? { permissions: [...REQUIRED_PERMISSIONS], optional_permissions: [...OPTIONAL_PERMISSIONS] }
-    : { permissions: [...REQUIRED_PERMISSIONS, ...OPTIONAL_PERMISSIONS], optional_permissions: [] };
+    ? { permissions, optional_permissions: [...OPTIONAL_PERMISSIONS] }
+    : { permissions: [...permissions, ...OPTIONAL_PERMISSIONS], optional_permissions: [] };
 }

@@ -2,7 +2,7 @@
 // cut off mid-batch, whose queued message stays stored until a panel has it; a hand-over that fill_form met after
 // setting two fields; the same with the tab gone; a run stored as paused by the Take over the panel once had, with a
 // panel that subscribed before the restore.
-import { runManager } from '@src/extension/index';
+import { runManager } from '@src/extension/check-runtime';
 import type { PanelConnection } from '@src/extension/run-manager';
 import type { PanelEvent } from '@src/ui/protocol';
 import {

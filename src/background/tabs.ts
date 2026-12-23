@@ -32,7 +32,7 @@ export function backgroundUserTab(): number | null {
 }
 
 /** Opens a tab and resolves once it has finished loading, or after the budget. */
-export async function openTab(url: string, budgetMs = 15_000): Promise<chrome.tabs.Tab> {
+export async function openTab(url: string, budgetMs = 8_000): Promise<chrome.tabs.Tab> {
   const tab = await chrome.tabs.create({ url, active: userTab === null });
   const tabId = tab.id!;
   await new Promise<void>(resolve => {
@@ -47,11 +47,16 @@ export async function openTab(url: string, budgetMs = 15_000): Promise<chrome.ta
     }
     chrome.tabs.onUpdated.addListener(listener);
     // A fast page may have finished before the listener was added.
-    void chrome.tabs.get(tabId).then(t => {
-      if (t.status === 'complete' && t.url !== 'about:blank') done();
-    });
+    void chrome.tabs
+      .get(tabId)
+      .then(t => {
+        if (t.status === 'complete' && t.url !== 'about:blank') done();
+      })
+      .catch(() => done());
   });
-  return chrome.tabs.get(tabId);
+  return chrome.tabs.get(tabId).catch(() => {
+    throw new Error(`Tab ${tabId} was closed while it was opening.`);
+  });
 }
 
 register('tabs.list', async () => {

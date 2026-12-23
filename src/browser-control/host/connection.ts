@@ -28,6 +28,33 @@ export function isRestrictedUrl(url: string): boolean {
 
 const connections = new Map<number, ChromeTabConnection>();
 let listening = false;
+const CONNECT_TAB_TIMEOUT_MS = 10_000;
+
+async function connectTabWithTimeout(tabId: number): Promise<PuppeteerConnection> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  const attempt = connectTab(tabId).then(async connection => {
+    if (timedOut) {
+      await disconnectTab(connection).catch(() => undefined);
+      throw new Error(`Chrome debugger attachment timed out for tab ${tabId}.`);
+    }
+    return connection;
+  });
+  try {
+    return await Promise.race([
+      attempt,
+      new Promise<never>((_, reject) => {
+        timeout = setTimeout(() => {
+          timedOut = true;
+          void chrome.debugger.detach({ tabId }).catch(() => undefined);
+          reject(new Error(`Chrome debugger attachment timed out for tab ${tabId}.`));
+        }, CONNECT_TAB_TIMEOUT_MS);
+      }),
+    ]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+  }
+}
 
 function listen() {
   if (listening) return;
@@ -93,13 +120,15 @@ export class ChromeTabConnection implements TabAttachment {
     }
     let puppeteer: PuppeteerConnection;
     try {
-      puppeteer = await connectTab(tabId).catch(async error => {
+      puppeteer = await connectTabWithTimeout(tabId).catch(async error => {
         // This extension's debugger is still on the tab though no connection here knows it: the service worker
         // restarted while the tab was attached. Detach it and attach again. Another client's debugger cannot be
         // detached from here, and the second attempt then fails with the same error.
-        if (!/already attached/i.test(error instanceof Error ? error.message : String(error))) throw error;
+        if (!/already attached|attachment timed out/i.test(error instanceof Error ? error.message : String(error))) {
+          throw error;
+        }
         await chrome.debugger.detach({ tabId }).catch(() => undefined);
-        return connectTab(tabId);
+        return connectTabWithTimeout(tabId);
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
